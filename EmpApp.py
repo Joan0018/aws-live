@@ -64,6 +64,31 @@ def FetchData():
                            interest=row[3], location=row[4], image_url=image_url)
 
 
+
+@app.route("/diag", methods=['GET'])
+def diag():
+    lines = []
+    try:
+        db_conn.ping(reconnect=True)
+        cur = db_conn.cursor()
+        cur.execute("SELECT DATABASE(), CURRENT_USER()")
+        lines.append("DB connected: %s" % (cur.fetchone(),))
+        cur.execute("SHOW TABLES")
+        lines.append("Tables: %s" % (cur.fetchall(),))
+        cur.execute("DESCRIBE employee")
+        lines.append("employee columns: %s" % (cur.fetchall(),))
+        cur.execute("SELECT COUNT(*) FROM employee")
+        lines.append("employee row count: %s" % (cur.fetchone(),))
+        cur.close()
+    except Exception as e:
+        lines.append("DB ERROR: %r" % (e,))
+    try:
+        boto3.resource('s3', region_name=customregion).Bucket(custombucket).put_object(Key="diag-test.txt", Body=b"ok")
+        lines.append("S3 write OK to bucket " + custombucket)
+    except Exception as e:
+        lines.append("S3 ERROR: %r" % (e,))
+    return "<pre>" + "\n".join(lines) + "</pre>"
+
 @app.route("/addemp", methods=['POST'])
 def AddEmp():
     emp_id = request.form['emp_id']
